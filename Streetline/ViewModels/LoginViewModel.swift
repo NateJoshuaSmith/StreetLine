@@ -38,7 +38,8 @@ class LoginViewModel: ObservableObject {
         }
     }
 
-    func login(email: String, password: String) async {
+    /// Returns nil on success, or a message to show on the login screen.
+    func login(email: String, password: String) async -> String? {
         do {
             try await authService.signIn(email: email, password: password)
             if let uid = authService.currentUserId {
@@ -57,8 +58,10 @@ class LoginViewModel: ObservableObject {
                 let url = await userService.getCurrentAvatarURL()
                 await MainActor.run { self.avatarURL = url }
             }
+            return nil
         } catch {
             print("Error signing in: \(error)")
+            return AuthService.signInErrorMessage(for: error)
         }
     }
 

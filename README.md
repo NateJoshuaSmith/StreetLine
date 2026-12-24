@@ -235,8 +235,8 @@ Streetline/
 
 ## Requirements
 
-- Xcode 15 or later
-- iOS 17 or later
+- Xcode 26 or later
+- iOS 26 or later
 - iPhone (the target is iPhone-only; it can still run scaled on iPad)
 - Firebase project (Auth, Firestore, Storage) with the repo rules published
 - Google Cloud Places API key (optional, for nearby shops and parks)

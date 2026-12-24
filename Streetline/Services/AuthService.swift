@@ -48,6 +48,28 @@ class AuthService {
         try await auth.signIn(withEmail: email, password: password)
     }
     
+    /// Plain-language reason a sign-in failed. Doesn't reveal whether the email has an account.
+    static func signInErrorMessage(for error: Error) -> String {
+        let nsError = error as NSError
+        guard nsError.domain == AuthErrorDomain, let code = AuthErrorCode(rawValue: nsError.code) else {
+            return "Couldn't sign in. Please try again."
+        }
+        switch code {
+        case .wrongPassword, .invalidCredential, .userNotFound:
+            return "Incorrect email or password."
+        case .invalidEmail:
+            return "Enter a valid email address."
+        case .networkError:
+            return "No connection. Check your internet and try again."
+        case .tooManyRequests:
+            return "Too many attempts. Wait a few minutes and try again."
+        case .userDisabled:
+            return "This account has been disabled. Contact support for help."
+        default:
+            return "Couldn't sign in. Please try again."
+        }
+    }
+    
     /// Create new account with email and password
     func signUp(email: String, password: String) async throws {
         try await auth.createUser(withEmail: email, password: password)

@@ -68,7 +68,7 @@ struct CommunityForumView: View {
                 Text("Skate With")
                     .font(.headline)
                     .fontWeight(.semibold)
-                    .foregroundColor(.primary)
+                    .foregroundColor(.black)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
                     .background(Capsule().fill(Color.white.opacity(0.95)))

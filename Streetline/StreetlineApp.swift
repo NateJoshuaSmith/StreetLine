@@ -7,14 +7,55 @@
 
 import SwiftUI
 import FirebaseCore
+#if DEBUG
+import FirebaseAuth
+import FirebaseFirestore
+import FirebaseStorage
+#endif
 
 class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey : Any]? = nil) -> Bool {
+        #if DEBUG
+        if DemoBackend.isEnabled {
+            DemoBackend.configure()
+            return true
+        }
+        #endif
         FirebaseApp.configure()
         return true
     }
 }
+
+#if DEBUG
+/// Points the app at local Firebase emulators. Launch with `-UseFirebaseEmulator YES`.
+/// Uses a `demo-` project ID, which never maps to a real Firebase project.
+private enum DemoBackend {
+    static var isEnabled: Bool {
+        UserDefaults.standard.bool(forKey: "UseFirebaseEmulator")
+    }
+    
+    static func configure() {
+        guard let options = FirebaseOptions.defaultOptions() else {
+            preconditionFailure("GoogleService-Info.plist is missing")
+        }
+        options.projectID = "demo-streetline"
+        options.storageBucket = "demo-streetline.appspot.com"
+        FirebaseApp.configure(options: options)
+        
+        let host = "127.0.0.1"
+        Auth.auth().useEmulator(withHost: host, port: 9099)
+        // Start every demo signed out, so a saved session never carries over between runs.
+        try? Auth.auth().signOut()
+        let settings = FirestoreSettings()
+        settings.host = "\(host):8080"
+        settings.isSSLEnabled = false
+        settings.cacheSettings = MemoryCacheSettings()
+        Firestore.firestore().settings = settings
+        Storage.storage().useEmulator(withHost: host, port: 9199)
+    }
+}
+#endif
 
 @main
 struct StreetlineApp: App {
