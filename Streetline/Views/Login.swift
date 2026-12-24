@@ -11,6 +11,7 @@ struct Login: View {
     @State private var email = ""
     @State private var password = ""
     @State private var isLoggingIn = false
+    @State private var loginError: String?
     @EnvironmentObject var viewModel: LoginViewModel
     @State private var showContactSupport = false
     @State private var showSignUp = false
@@ -82,10 +83,19 @@ struct Login: View {
                 SecureField("Enter your password", text: $password)
             }
             
+            if let loginError {
+                Text(loginError)
+                    .font(.caption.weight(.semibold))
+                    .foregroundColor(.red)
+                    .frame(maxWidth: .infinity)
+                    .multilineTextAlignment(.center)
+            }
+            
             Button(action: {
                 Task {
                     isLoggingIn = true
-                    await viewModel.login(email: email, password: password)
+                    loginError = nil
+                    loginError = await viewModel.login(email: email, password: password)
                     isLoggingIn = false
                 }
             }) {

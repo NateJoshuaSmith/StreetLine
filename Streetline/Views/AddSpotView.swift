@@ -17,6 +17,7 @@ struct AddSpotView: View {
     let longitude: Double
     
     @State private var spotName: String = ""
+    @State private var spotDescription: String = ""
     @State private var isSaving: Bool = false
     @State private var saveError: String?
     @State private var selectedPhotoItem: PhotosPickerItem?
@@ -44,6 +45,7 @@ struct AddSpotView: View {
                         .padding(.bottom, 32)
                         .frame(maxWidth: .infinity)
                 }
+                .scrollDismissesKeyboard(.immediately)
             }
             .toolbar(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .top, spacing: 0) {
@@ -114,6 +116,12 @@ struct AddSpotView: View {
             compactField(title: "Spot Name") {
                 TextField("Name this spot", text: $spotName)
                     .textFieldStyle(.plain)
+            }
+            
+            compactField(title: "Description") {
+                TextField("What's it like to skate? (optional)", text: $spotDescription, axis: .vertical)
+                    .textFieldStyle(.plain)
+                    .lineLimit(2...5)
             }
             
             VStack(alignment: .leading, spacing: 8) {
@@ -307,6 +315,10 @@ struct AddSpotView: View {
         spotName.trimmingCharacters(in: .whitespacesAndNewlines)
     }
     
+    private var trimmedDescription: String {
+        spotDescription.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    
     private var canSave: Bool {
         !trimmedName.isEmpty && !isSaving
     }
@@ -328,7 +340,7 @@ struct AddSpotView: View {
                 name: trimmedName,
                 latitude: latitude,
                 longitude: longitude,
-                comment: "No comment",
+                comment: trimmedDescription.isEmpty ? "No comment" : trimmedDescription,
                 imageURL: imageURL,
                 tags: selectedTags.isEmpty ? nil : Array(selectedTags),
                 difficulty: selectedDifficulty,

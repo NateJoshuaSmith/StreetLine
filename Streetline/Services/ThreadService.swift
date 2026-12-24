@@ -88,14 +88,14 @@ class ThreadService: ObservableObject {
         let now = Timestamp(date: Date())
         do {
             try await db.collection("users").document(currentUid).setData([
-                "threadLastReadAt.\(threadId)": now
+                "threadLastReadAt": [threadId: now]
             ], merge: true)
         } catch {
             print("ThreadService persist user read error: \(error)")
         }
         do {
             try await db.collection(threadsCollection).document(threadId).setData([
-                "lastReadAt.\(currentUid)": now
+                "lastReadAt": [currentUid: now]
             ], merge: true)
         } catch {
             print("ThreadService markThreadAsRead error: \(error)")

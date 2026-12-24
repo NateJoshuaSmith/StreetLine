@@ -60,9 +60,8 @@ struct MapScreen: View {
     @State private var mapViewSize: CGSize = .zero
     @State private var selectedSpot: SkateSpot? = nil
     @State private var selectedCalloutSpotId: String?
-    /// Live aggregate for the map preview card (Firestore `ratings` subcollection).
-    @State private var calloutRatingSummary: SpotService.SpotRatingSummary?
-    @State private var isLoadingCalloutRating = false
+    /// Bumped after the detail sheet closes so the map preview card reloads its rating.
+    @State private var calloutRatingRefresh = 0
     @State private var hasCenteredOnUserLocation = false
     @State private var shouldCenterOnUserWhenAvailable = false
     @State private var userCoordinateOverride: CLLocationCoordinate2D?
@@ -336,28 +335,6 @@ struct MapScreen: View {
         }
     }
     
-    /// Loads real ratings for the map callout (Firestore `ratings` subcollection).
-    /// - Parameter showLoadingIndicator: `false` when refreshing after closing detail so the pill doesn’t flash “Loading…”.
-    private func loadCalloutRating(for spotId: String, showLoadingIndicator: Bool = true) async {
-        if showLoadingIndicator {
-            await MainActor.run { isLoadingCalloutRating = true }
-        }
-        do {
-            let summary = try await spotService.fetchRatingSummary(spotId: spotId)
-            await MainActor.run {
-                guard selectedCalloutSpotId == spotId else { return }
-                calloutRatingSummary = summary
-                isLoadingCalloutRating = false
-            }
-        } catch {
-            await MainActor.run {
-                guard selectedCalloutSpotId == spotId else { return }
-                calloutRatingSummary = nil
-                isLoadingCalloutRating = false
-            }
-        }
-    }
-    
     private func openDirections(for spot: SkateSpot) {
         let coordinate = CLLocationCoordinate2D(latitude: spot.latitude, longitude: spot.longitude)
         let placemark = MKPlacemark(coordinate: coordinate)
@@ -550,46 +527,9 @@ struct MapScreen: View {
             }
             
             HStack(spacing: 6) {
-                Group {
-                    if isLoadingCalloutRating {
-                        HStack(spacing: 4) {
-                            ProgressView()
-                                .scaleEffect(0.65)
-                            Text("Loading…")
-                                .font(.caption2)
-                                .foregroundColor(.secondary)
-                        }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(Capsule().fill(Color.black.opacity(0.08)))
-                    } else if let s = calloutRatingSummary, s.count > 0 {
-                        HStack(spacing: 4) {
-                            Image(systemName: "star.fill")
-                                .foregroundColor(.yellow)
-                                .font(.caption2)
-                            Text(String(format: "%.1f", s.average))
-                                .font(.caption2.weight(.semibold))
-                                .foregroundColor(.primary)
-                            Text("(\(s.count))")
-                                .font(.caption2)
-                                .foregroundColor(.secondary)
-                        }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(Capsule().fill(Color.black.opacity(0.08)))
-                    } else {
-                        HStack(spacing: 4) {
-                            Image(systemName: "star")
-                                .foregroundColor(.secondary)
-                                .font(.caption2)
-                            Text("No ratings yet")
-                                .font(.caption2.weight(.medium))
-                                .foregroundColor(.secondary)
-                        }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(Capsule().fill(Color.black.opacity(0.08)))
-                    }
+                if let spotId = spot.id {
+                    CalloutRatingPill(spotId: spotId, refresh: calloutRatingRefresh, spotService: spotService)
+                        .id(spotId)
                 }
                 
                 if let tags = spot.tags, !tags.isEmpty {
@@ -884,7 +824,10 @@ struct MapScreen: View {
             selectedCalloutOverlay(in: geometry)
             nearbyPlaceCalloutOverlay(in: geometry)
             
+            // The map ignores the safe area, so the crosshair must too or pins land off target.
             centerIndicator
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .ignoresSafeArea()
                 .allowsHitTesting(false)
             
             VStack(spacing: 10) {
@@ -1372,20 +1315,61 @@ struct MapScreen: View {
         .onChange(of: placesNearbyRadiusMiles) { _, _ in
             Task { await reloadVisibleNearbyPlaces() }
         }
-        .onChange(of: selectedCalloutSpotId) { _, newId in
-            if let id = newId {
-                calloutRatingSummary = nil
-                Task { await loadCalloutRating(for: id, showLoadingIndicator: true) }
-            } else {
-                calloutRatingSummary = nil
-                isLoadingCalloutRating = false
-            }
-        }
         .onChange(of: selectedSpot) { _, newSpot in
             // After rating in detail, refresh the preview so the average updates.
-            if newSpot == nil, let id = selectedCalloutSpotId {
-                Task { await loadCalloutRating(for: id, showLoadingIndicator: false) }
+            if newSpot == nil {
+                calloutRatingRefresh += 1
             }
+        }
+    }
+}
+
+/// Rating pill on the map preview card. Owns its loading state so it redraws on its own,
+/// without depending on the whole map screen updating.
+private struct CalloutRatingPill: View {
+    let spotId: String
+    let refresh: Int
+    let spotService: SpotService
+    
+    @State private var summary: SpotService.SpotRatingSummary?
+    @State private var isLoading = true
+    
+    var body: some View {
+        HStack(spacing: 4) {
+            if isLoading {
+                ProgressView()
+                    .scaleEffect(0.65)
+                Text("Loading…")
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+            } else if let summary, summary.count > 0 {
+                Image(systemName: "star.fill")
+                    .foregroundColor(.yellow)
+                    .font(.caption2)
+                Text(String(format: "%.1f", summary.average))
+                    .font(.caption2.weight(.semibold))
+                    .foregroundColor(.primary)
+                Text("(\(summary.count))")
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+            } else {
+                Image(systemName: "star")
+                    .foregroundColor(.secondary)
+                    .font(.caption2)
+                Text("No ratings yet")
+                    .font(.caption2.weight(.medium))
+                    .foregroundColor(.secondary)
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(Capsule().fill(Color.black.opacity(0.08)))
+        // Refreshes keep showing the old rating instead of flashing "Loading…".
+        .task(id: refresh) {
+            let latest = try? await spotService.fetchRatingSummary(spotId: spotId)
+            guard !Task.isCancelled else { return }
+            summary = latest
+            isLoading = false
         }
     }
 }

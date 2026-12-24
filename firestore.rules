@@ -96,6 +96,17 @@ service cloud.firestore {
       }
     }
 
+    // Collection group searches for your own content, used by username changes and account deletion.
+    match /{path=**}/comments/{commentId} {
+      allow read: if isSignedIn() && resource.data.createdBy == request.auth.uid;
+    }
+    match /{path=**}/clips/{clipId} {
+      allow read: if isSignedIn() && resource.data.createdBy == request.auth.uid;
+    }
+    match /{path=**}/ratings/{ratingId} {
+      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+
     match /communityPosts/{postId} {
       allow read: if isSignedIn();
       allow create: if isSignedIn()

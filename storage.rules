@@ -9,12 +9,17 @@ service firebase.storage {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    match /avatars/{userId}.jpg {
+    // Avatars are stored as {uid}.jpg. Rules can't match part of a file name, so compare it here.
+    function isOwnAvatar(fileName) {
+      return isSignedIn() && fileName == request.auth.uid + '.jpg';
+    }
+
+    match /avatars/{fileName} {
       allow read: if isSignedIn();
-      allow create, update: if isOwner(userId)
+      allow create, update: if isOwnAvatar(fileName)
         && request.resource.size < 5 * 1024 * 1024
         && request.resource.contentType.matches('image/.*');
-      allow delete: if isOwner(userId);
+      allow delete: if isOwnAvatar(fileName);
     }
 
     match /spotImages/{userId}/{fileName} {

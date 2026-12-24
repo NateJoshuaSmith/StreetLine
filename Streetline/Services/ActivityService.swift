@@ -84,14 +84,14 @@ class ActivityService: ObservableObject {
         Task {
             do {
                 try await db.collection("users").document(uid).setData([
-                    "threadLastReadAt.\(threadId)": Timestamp(date: now)
+                    "threadLastReadAt": [threadId: Timestamp(date: now)]
                 ], merge: true)
             } catch {
                 print("ActivityService persist read error: \(error)")
             }
             do {
                 try await db.collection("threads").document(threadId).setData([
-                    "lastReadAt.\(uid)": Timestamp(date: now)
+                    "lastReadAt": [uid: Timestamp(date: now)]
                 ], merge: true)
             } catch {
                 print("ActivityService thread lastReadAt error: \(error)")
